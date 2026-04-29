@@ -1,0 +1,155 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boutique Simulation</title>
+    <style>
+        :root { --gold: #d4af37; --dark: #222; }
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; background: url('https://iili.io/BeZ0Ova.md.jpg') no-repeat center center fixed; background-size: cover; height: 100vh; overflow: hidden; }
+        
+        #category-nav { background: rgba(255, 255, 255, 0.8); padding: 15px; display: flex; justify-content: center; gap: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+        .category-btn { height: 75px; cursor: pointer; transition: transform 0.2s; border-radius: 8px; }
+        .category-btn:hover { transform: scale(1.1); background: white; }
+
+        #cart-container { position: absolute; top: 20px; right: 20px; cursor: pointer; z-index: 100; }
+        #cart-icon { width: 80px; filter: drop-shadow(2px 2px 5px rgba(0,0,0,0.5)); }
+        #cart-badge { position: absolute; top: -5px; right: -5px; background: red; color: white; border-radius: 50%; padding: 6px 12px; font-weight: bold; border: 2px solid white; }
+
+        #display-shelf { 
+            position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); width: 90%; 
+            background: rgba(255, 255, 255, 0.92); border-radius: 20px; padding: 30px; 
+            display: none; flex-wrap: wrap; justify-content: center; gap: 25px; 
+            max-height: 55vh; overflow-y: auto; box-shadow: 0 -10px 30px rgba(0,0,0,0.3); 
+        }
+
+        .item-card { text-align: center; width: 180px; border: 1px solid #ccc; padding: 15px; background: white; border-radius: 12px; }
+        .item-card img { width: 160px; height: 190px; object-fit: contain; }
+
+        .price-tag { font-size: 1.2rem; font-weight: bold; margin: 10px 0; color: #333; }
+        .add-btn { background: #28a745; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; }
+        
+        #calc-box { position: absolute; bottom: 20px; right: 20px; background: var(--dark); color: var(--gold); padding: 20px; border-radius: 15px; text-align: center; width: 180px; border: 2px solid var(--gold); }
+        #total-display { font-size: 28px; margin: 10px 0; font-family: monospace; }
+        
+        #reset-btn { background: #dc3545; color: white; border: none; padding: 8px; cursor: pointer; margin-bottom: 8px; width: 100%; border-radius: 5px; }
+        #submit-btn { background: #007bff; color: white; border: none; padding: 10px; cursor: pointer; width: 100%; border-radius: 5px; font-weight: bold; }
+
+        #summary-modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 15px; z-index: 1000; min-width: 380px; box-shadow: 0 0 50px rgba(0,0,0,0.5); }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 999; }
+        .summary-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+        .remove-btn { background: #ff4444; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="category-nav">
+        <img src="https://iili.io/B8xcYW7.md.png" class="category-btn" onclick="showCategory('dress')">
+        <img src="https://iili.io/B8xc7xS.md.png" class="category-btn" onclick="showCategory('skirt')">
+        <img src="https://iili.io/B8xcGJj.md.png" class="category-btn" onclick="showCategory('sweater')">
+        <img src="https://iili.io/B8xcas9.md.png" class="category-btn" onclick="showCategory('T-shirt')">
+        <img src="https://iili.io/B8xcws1.md.png" class="category-btn" onclick="showCategory('pants')">
+        <img src="https://iili.io/B8xcOqF.md.png" class="category-btn" onclick="showCategory('shorts')">
+        <img src="https://iili.io/B8xce0g.md.png" class="category-btn" onclick="showCategory('sneakers')">
+        <img src="https://iili.io/B8xc8dJ.md.png" class="category-btn" onclick="showCategory('socks')">
+    </div>
+
+    <div id="cart-container" onclick="toggleSummary()">
+        <img src="https://iili.io/B8n30xt.md.png" id="cart-icon">
+        <div id="cart-badge">0</div>
+    </div>
+
+    <div id="display-shelf"></div>
+
+    <div id="calc-box">
+        <div style="font-size: 0.8rem;">GRAND TOTAL</div>
+        <div id="total-display">$0</div>
+        <button id="reset-btn" onclick="resetAll()">RESET ALL</button>
+        <button id="submit-btn" onclick="promptSubmit()">SUBMIT</button>
+    </div>
+
+    <div class="modal-overlay" id="overlay" onclick="toggleSummary()"></div>
+    <div id="summary-modal">
+        <h2 style="text-align:center; border-bottom: 2px solid #333;">SHOPPING SUMMARY</h2>
+        <div id="summary-list" style="margin: 20px 0;"></div>
+        <div style="border-top: 2px dashed #ccc; padding-top: 10px;">
+            <h3 id="summary-total" style="text-align:right;"></h3>
+        </div>
+        <button onclick="toggleSummary()" style="width:100%; padding: 12px; cursor: pointer;">Close</button>
+    </div>
+
+    <script>
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxXS3CdEf35K17YIY8p3vV9T-JdiAisAsSxy4Emq9M8PTSdbi39Obc6lBvaKI4X8Syk/exec";
+        let totalAmount = 0;
+        let cartItems = [];
+
+        const inventory = {
+            'dress': [{ img: 'https://iili.io/BkHnnB1.md.png', price: 180 },{ img: 'https://iili.io/BkHu2YF.md.png', price: 200 },{ img: 'https://iili.io/BkHYKsj.md.png', price: 220 },{ img: 'https://iili.io/BkH0TaR.md.png', price: 220 }],
+            'skirt': [{ img: 'https://iili.io/BkHMaR4.md.png', price: 290 },{ img: 'https://iili.io/B8BfebS.md.png', price: 230 },{ img: 'https://iili.io/B8BnEvf.md.png', price: 210 },{ img: 'https://iili.io/B8Bxc5G.md.png', price: 200 }],
+            'sweater': [{ img: 'https://iili.io/B8BIF8g.md.png', price: 390 },{ img: 'https://iili.io/B8BzpZQ.md.png', price: 370 },{ img: 'https://iili.io/B8BIHMB.md.png', price: 440 },{ img: 'https://iili.io/B8BI3cF.md.png', price: 320 }],
+            'T-shirt': [{ img: 'https://iili.io/B8Bcoog.md.png', price: 190 },{ img: 'https://iili.io/B8BcCDF.md.png', price: 230 },{ img: 'https://iili.io/B8BcBN1.md.png', price: 160 },{ img: 'https://iili.io/B8BcTKv.md.png', price: 290 },{ img: 'https://iili.io/B8Bc7RI.md.png', price: 320 },{ img: 'https://iili.io/B8BcaDX.md.png', price: 350 },{ img: 'https://iili.io/B8BlEI1.md.png', price: 390 },{ img: 'https://iili.io/B8BchRS.md.png', price: 210 }],
+            'pants': [{ img: 'https://iili.io/B8BwBOG.md.png', price: 690 },{ img: 'https://iili.io/B8BwqRs.md.png', price: 570 },{ img: 'https://iili.io/B8Bwzs2.md.png', price: 730 },{ img: 'https://iili.io/B8BwCbf.md.png', price: 420 },{ img: 'https://iili.io/B8Bw5Je.md.png', price: 500 }],
+            'shorts': [{ img: 'https://iili.io/B8Bw75u.md.png', price: 360 },{ img: 'https://iili.io/B8BwAg9.md.png', price: 520 },{ img: 'https://iili.io/B8Bwlzx.md.png', price: 280 },{ img: 'https://iili.io/B8BwGqB.md.png', price: 400 },{ img: 'https://iili.io/B8BwM0P.md.png', price: 440 },{ img: 'https://iili.io/B8Bwh5g.md.png', price: 690 },{ img: 'https://iili.io/B8Bwjea.md.png', price: 450 }],
+            'sneakers': [{ img: 'https://iili.io/B8BwOzv.md.png', price: 900 },{ img: 'https://iili.io/B8BweXR.md.png', price: 890 },{ img: 'https://iili.io/B8Bw8qN.md.png', price: 930 },{ img: 'https://iili.io/B8BwrdX.md.png', price: 800 },{ img: 'https://iili.io/B8Bw47n.md.png', price: 750 },{ img: 'https://iili.io/B8BwsIf.md.png', price: 990 },{ img: 'https://iili.io/B8BwLX4.md.png', price: 650 },{ img: 'https://iili.io/B8BwD1S.md.png', price: 840 }],
+            'socks': [{ img: 'https://iili.io/B8BN74I.md.png', price: 90 },{ img: 'https://iili.io/B8BNKBV.md.png', price: 70 },{ img: 'https://iili.io/B8BNlvn.md.png', price: 65 },{ img: 'https://iili.io/B8BN5EN.md.png', price: 95 },{ img: 'https://iili.io/B8BNMQ4.md.png', price: 95 }]
+        };
+
+        function showCategory(cat) {
+            const shelf = document.getElementById('display-shelf');
+            shelf.style.display = 'flex'; shelf.innerHTML = '';
+            inventory[cat].forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'item-card';
+                card.innerHTML = `<img src="${item.img}"><div class="price-tag">$${item.price}</div><button class="add-btn" onclick="addToCart('${cat}', ${item.price}, '${item.img}')">Add to Cart</button>`;
+                shelf.appendChild(card);
+            });
+        }
+
+        function addToCart(name, price, img) { totalAmount += price; cartItems.push({ name, price, img }); updateDisplays(); }
+        function removeFromCart(index) { totalAmount -= cartItems[index].price; cartItems.splice(index, 1); updateDisplays(); renderSummary(); }
+        function updateDisplays() { document.getElementById('total-display').innerText = `$${totalAmount}`; document.getElementById('cart-badge').innerText = cartItems.length; }
+        function resetAll() { totalAmount = 0; cartItems = []; updateDisplays(); document.getElementById('display-shelf').style.display = 'none'; }
+
+        function renderSummary() {
+            const list = document.getElementById('summary-list');
+            list.innerHTML = cartItems.length === 0 ? "<p style='text-align:center'>No items yet.</p>" : cartItems.map((item, index) => `
+                <div class="summary-item">
+                    <span><strong>${item.name}</strong> - $${item.price}</span>
+                    <button class="remove-btn" onclick="removeFromCart(${index})">Remove</button>
+                </div>
+            `).join('');
+            document.getElementById('summary-total').innerText = `TOTAL: $${totalAmount}`;
+        }
+
+        function toggleSummary() { 
+            renderSummary();
+            const m = document.getElementById('summary-modal'); const o = document.getElementById('overlay');
+            m.style.display = m.style.display === 'block' ? 'none' : 'block';
+            o.style.display = o.style.display === 'block' ? 'none' : 'block';
+        }
+
+       function promptSubmit() {
+    if (cartItems.length === 0) { alert("Cart is empty!"); return; }
+    let group = prompt("Enter Group Name:");
+    if (group) {
+        const data = {
+            group: group,
+            total: totalAmount,
+            // This line ensures the image URL is sent for every item
+            cartDetails: cartItems.map(i => ({ name: i.name, price: i.price, img: i.img }))
+        };
+
+        fetch(WEB_APP_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        }).then(() => {
+            alert("Work Submitted Successfully!");
+            resetAll();
+        }).catch(() => alert("Error submitting work."));
+    }
+}
+    </script>
+</body>
+</html>
